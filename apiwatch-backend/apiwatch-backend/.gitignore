@@ -1,0 +1,70 @@
+
+# ==============================
+# Java / Maven
+# ==============================
+HELP.md
+target/
+apiwatch-backend/target/
+.mvn/wrapper/maven-wrapper.jar
+
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ==============================
+# Environment files
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# IDE - STS / Eclipse
+# ==============================
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+# ==============================
+# IntelliJ IDEA
+# ==============================
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# ==============================
+# NetBeans
+# ==============================
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# ==============================
+# VS Code
+# ==============================
+.vscode/
+
+# ==============================
+# React / Node.js
+# ==============================
+apiwatch-frontend/node_modules/
+apiwatch-frontend/dist/
+node_modules/
+
+# ==============================
+# Build directories
+# ==============================
+build/
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
+
