@@ -15,7 +15,7 @@ public class DatabaseController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    @GetMapping("/api/database/test")
+    @GetMapping({"/api/database/test", "/api/database/connection"})
     public Map<String, Object> testDatabase() {
 
         Map<String, Object> result =
