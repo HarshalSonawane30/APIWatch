@@ -2,6 +2,8 @@
 package com.apiwatch.repository;
 
 import com.apiwatch.entity.MonitoredApi;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -16,6 +18,22 @@ public interface MonitoredApiRepository
     // Get all APIs belonging to a particular user
     List<MonitoredApi> findAllByUser_EmailOrderByCreatedAtDesc(
             String email
+    );
+
+    List<MonitoredApi> findByUser_EmailAndApiNameContainingIgnoreCaseOrderByCreatedAtDesc(
+            String email,
+            String apiName
+    );
+
+    Page<MonitoredApi> findAllByUser_Email(
+            String email,
+            Pageable pageable
+    );
+
+    Page<MonitoredApi> findAllByUser_EmailAndIsActive(
+            String email,
+            Integer isActive,
+            Pageable pageable
     );
 
     // Find an API only if it belongs to the logged-in user

@@ -37,6 +37,10 @@ public class ApiCheckResult {
     @Column(name = "ERROR_MESSAGE", length = 2000)
     private String errorMessage;
 
+    @Lob
+    @Column(name = "RESPONSE_BODY")
+    private String responseBody;
+
     @Column(name = "CHECKED_AT")
     private LocalDateTime checkedAt;
 
@@ -96,6 +100,14 @@ public class ApiCheckResult {
 
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = errorMessage;
+    }
+
+    public String getResponseBody() {
+        return responseBody;
+    }
+
+    public void setResponseBody(String responseBody) {
+        this.responseBody = responseBody;
     }
 
     public LocalDateTime getCheckedAt() {

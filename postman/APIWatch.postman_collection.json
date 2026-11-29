@@ -9,7 +9,16 @@
     { "key": "email", "value": "" },
     { "key": "password", "value": "" },
     { "key": "accessToken", "value": "" },
-    { "key": "apiId", "value": "" }
+    { "key": "apiId", "value": "" },
+    { "key": "startDate", "value": "2026-11-01" },
+    { "key": "endDate", "value": "2026-11-29" },
+    { "key": "resultStatus", "value": "ALL" },
+    { "key": "searchKeyword", "value": "payment" },
+    { "key": "listPage", "value": "0" },
+    { "key": "listSize", "value": "10" },
+    { "key": "listSortBy", "value": "createdAt" },
+    { "key": "listDirection", "value": "DESC" },
+    { "key": "listActive", "value": "" }
   ],
   "item": [
     {
@@ -199,6 +208,214 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/monitoring/health"
+      }
+    },
+    {
+      "name": "9. Get response-time analytics",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Response-time analytics request succeeds', function () { pm.response.to.have.status(200); });",
+              "const metrics = pm.response.json();",
+              "pm.test('Response-time fields are present', function () {",
+              "  pm.expect(metrics.apiId).to.exist;",
+              "  pm.expect(metrics.totalSamples).to.be.a('number');",
+              "  pm.expect(metrics.averageResponseTimeMs).to.be.a('number');",
+              "  if (metrics.totalSamples > 0) {",
+              "    pm.expect(metrics.minimumResponseTimeMs).to.be.a('number');",
+              "    pm.expect(metrics.maximumResponseTimeMs).to.be.a('number');",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/response-time"
+      }
+    },
+    {
+      "name": "10. Get response-time trend",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Response-time trend request succeeds', function () { pm.response.to.have.status(200); });",
+              "const trend = pm.response.json();",
+              "pm.test('Trend is an array', function () { pm.expect(trend).to.be.an('array'); });",
+              "if (trend.length > 0) {",
+              "  pm.test('Trend records include chart fields', function () {",
+              "    pm.expect(trend[0]).to.have.property('checkedAt');",
+              "    pm.expect(trend[0]).to.have.property('responseTimeMs');",
+              "    pm.expect(trend[0]).to.have.property('httpStatus');",
+              "    pm.expect(trend[0]).to.have.property('isSuccess');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/response-time/trend"
+      }
+    },
+    {
+      "name": "11. Get paginated monitoring history",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Paginated history request succeeds', function () { pm.response.to.have.status(200); });",
+              "const page = pm.response.json();",
+              "pm.test('Page metadata and content are present', function () {",
+              "  pm.expect(page.content).to.be.an('array');",
+              "  pm.expect(page.totalElements).to.be.a('number');",
+              "  pm.expect(page.totalPages).to.be.a('number');",
+              "  pm.expect(page.number).to.be.a('number');",
+              "  pm.expect(page.size).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/history/paginated?page=0&size=10"
+      }
+    },
+    {
+      "name": "12. Filter monitoring history by date",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Date-filtered history request succeeds', function () { pm.response.to.have.status(200); });",
+              "const page = pm.response.json();",
+              "pm.test('Date-filtered page includes pagination metadata', function () {",
+              "  pm.expect(page.content).to.be.an('array');",
+              "  pm.expect(page.totalElements).to.be.a('number');",
+              "  pm.expect(page.number).to.be.a('number');",
+              "  pm.expect(page.size).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/history/filter?startDate={{startDate}}&endDate={{endDate}}&page=0&size=10"
+      }
+    },
+    {
+      "name": "13. Filter monitoring history by status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status-filtered history request succeeds', function () { pm.response.to.have.status(200); });",
+              "const page = pm.response.json();",
+              "pm.test('Status-filtered response is paginated', function () {",
+              "  pm.expect(page.content).to.be.an('array');",
+              "  pm.expect(page.totalElements).to.be.a('number');",
+              "  pm.expect(page.number).to.be.a('number');",
+              "  pm.expect(page.size).to.be.a('number');",
+              "});",
+              "const filter = pm.variables.get('resultStatus');",
+              "if (filter === 'SUCCESS' || filter === 'FAILED') {",
+              "  pm.test('Every returned record matches the status filter', function () {",
+              "    const expected = filter === 'SUCCESS' ? 1 : 0;",
+              "    page.content.forEach(function (item) { pm.expect(item.isSuccess).to.eql(expected); });",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/history/status?status={{resultStatus}}&page=0&size=10"
+      }
+    },
+    {
+      "name": "14. Search monitored APIs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('API search request succeeds', function () { pm.response.to.have.status(200); });",
+              "const results = pm.response.json();",
+              "const keyword = pm.variables.get('searchKeyword').toLowerCase();",
+              "pm.test('Search response is an array of matching API names', function () {",
+              "  pm.expect(results).to.be.an('array');",
+              "  results.forEach(function (api) { pm.expect(api.apiName.toLowerCase()).to.include(keyword); });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitored-apis/search?keyword={{searchKeyword}}"
+      }
+    },
+    {
+      "name": "15. List APIs with sorting and pagination",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.url.query.clear();",
+              "pm.request.url.query.add({ key: 'page', value: pm.variables.get('listPage') });",
+              "pm.request.url.query.add({ key: 'size', value: pm.variables.get('listSize') });",
+              "pm.request.url.query.add({ key: 'sortBy', value: pm.variables.get('listSortBy') });",
+              "pm.request.url.query.add({ key: 'direction', value: pm.variables.get('listDirection') });",
+              "const active = pm.variables.get('listActive');",
+              "if (active !== undefined && active !== '') pm.request.url.query.add({ key: 'active', value: active });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sorted API list request succeeds', function () { pm.response.to.have.status(200); });",
+              "const result = pm.response.json();",
+              "pm.test('Response contains page metadata and APIs', function () {",
+              "  pm.expect(result.content).to.be.an('array');",
+              "  pm.expect(result.totalElements).to.be.a('number');",
+              "  pm.expect(result.totalPages).to.be.a('number');",
+              "  pm.expect(result.number).to.be.a('number');",
+              "  pm.expect(result.size).to.be.a('number');",
+              "});",
+              "const active = pm.variables.get('listActive');",
+              "if (active !== undefined && active !== '') {",
+              "  pm.test('All APIs match active filter', function () { result.content.forEach(function (api) { pm.expect(api.isActive).to.eql(Number(active)); }); });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitored-apis/list"
       }
     }
   ],

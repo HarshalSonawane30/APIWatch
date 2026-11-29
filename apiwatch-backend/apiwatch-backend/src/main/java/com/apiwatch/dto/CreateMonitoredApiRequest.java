@@ -1,6 +1,7 @@
 
 package com.apiwatch.dto;
 
+import com.apiwatch.entity.ApiAuthType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -38,6 +39,47 @@ public class CreateMonitoredApiRequest {
     @Min(value = 10, message = "Minimum interval is 10 seconds")
     @Max(value = 86400, message = "Maximum interval is 86400 seconds")
     private Integer intervalSeconds = 60;
+
+    @NotNull
+    @Min(1)
+    @Max(120)
+    private Integer timeoutSeconds = 10;
+
+    @NotNull
+    @Min(0)
+    @Max(5)
+    private Integer retryAttempts = 2;
+
+    private String requestHeaders;
+
+    private String requestBody;
+
+    @Size(max = 1000)
+    private String expectedResponseText;
+
+    @Size(max = 500)
+    private String expectedJsonPath;
+
+    @Size(max = 1000)
+    private String expectedJsonValue;
+
+    @NotNull
+    @Min(100)
+    @Max(120000)
+    private Long maxResponseTimeMs = 3000L;
+
+    @NotNull
+    @Min(0)
+    @Max(1)
+    private Integer alertEnabled = 1;
+
+    private ApiAuthType authType = ApiAuthType.NONE;
+
+    private String authUsername;
+
+    private String authSecret;
+
+    private String authHeaderName;
 
     public CreateMonitoredApiRequest() {
     }
@@ -80,5 +122,109 @@ public class CreateMonitoredApiRequest {
 
     public void setIntervalSeconds(Integer intervalSeconds) {
         this.intervalSeconds = intervalSeconds;
+    }
+
+    public Integer getTimeoutSeconds() {
+        return timeoutSeconds;
+    }
+
+    public void setTimeoutSeconds(Integer timeoutSeconds) {
+        this.timeoutSeconds = timeoutSeconds;
+    }
+
+    public Integer getRetryAttempts() {
+        return retryAttempts;
+    }
+
+    public void setRetryAttempts(Integer retryAttempts) {
+        this.retryAttempts = retryAttempts;
+    }
+
+    public String getRequestHeaders() {
+        return requestHeaders;
+    }
+
+    public void setRequestHeaders(String requestHeaders) {
+        this.requestHeaders = requestHeaders;
+    }
+
+    public String getRequestBody() {
+        return requestBody;
+    }
+
+    public void setRequestBody(String requestBody) {
+        this.requestBody = requestBody;
+    }
+
+    public String getExpectedResponseText() {
+        return expectedResponseText;
+    }
+
+    public void setExpectedResponseText(String expectedResponseText) {
+        this.expectedResponseText = expectedResponseText;
+    }
+
+    public String getExpectedJsonPath() {
+        return expectedJsonPath;
+    }
+
+    public void setExpectedJsonPath(String expectedJsonPath) {
+        this.expectedJsonPath = expectedJsonPath;
+    }
+
+    public String getExpectedJsonValue() {
+        return expectedJsonValue;
+    }
+
+    public void setExpectedJsonValue(String expectedJsonValue) {
+        this.expectedJsonValue = expectedJsonValue;
+    }
+
+    public Long getMaxResponseTimeMs() {
+        return maxResponseTimeMs;
+    }
+
+    public void setMaxResponseTimeMs(Long maxResponseTimeMs) {
+        this.maxResponseTimeMs = maxResponseTimeMs;
+    }
+
+    public Integer getAlertEnabled() {
+        return alertEnabled;
+    }
+
+    public void setAlertEnabled(Integer alertEnabled) {
+        this.alertEnabled = alertEnabled;
+    }
+
+    public ApiAuthType getAuthType() {
+        return authType;
+    }
+
+    public void setAuthType(ApiAuthType authType) {
+        this.authType = authType;
+    }
+
+    public String getAuthUsername() {
+        return authUsername;
+    }
+
+    public void setAuthUsername(String authUsername) {
+        this.authUsername = authUsername;
+    }
+
+    public String getAuthSecret() {
+        return authSecret;
+    }
+
+    public void setAuthSecret(String authSecret) {
+        this.authSecret = authSecret;
+    }
+
+    public String getAuthHeaderName() {
+        return authHeaderName;
+    }
+
+    public void setAuthHeaderName(String authHeaderName) {
+        this.authHeaderName = authHeaderName;
     }
 }

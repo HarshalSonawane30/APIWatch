@@ -9,6 +9,8 @@ public class DashboardStatisticsResponse {
     private Long successfulChecks;
     private Long failedChecks;
     private double uptimePercentage;
+    private double averageResponseTimeMs;
+    private long failedChecksLast24Hours;
 
     public DashboardStatisticsResponse(
             Long totalApis,
@@ -17,7 +19,9 @@ public class DashboardStatisticsResponse {
             Long totalChecks,
             Long successfulChecks,
             Long failedChecks,
-            double uptimePercentage
+            double uptimePercentage,
+            double averageResponseTimeMs,
+            long failedChecksLast24Hours
     ) {
         this.totalApis = totalApis;
         this.activeApis = activeApis;
@@ -26,6 +30,8 @@ public class DashboardStatisticsResponse {
         this.successfulChecks = successfulChecks;
         this.failedChecks = failedChecks;
         this.uptimePercentage = uptimePercentage;
+        this.averageResponseTimeMs = averageResponseTimeMs;
+        this.failedChecksLast24Hours = failedChecksLast24Hours;
     }
 
     public Long getTotalApis() {
@@ -54,5 +60,13 @@ public class DashboardStatisticsResponse {
 
     public double getUptimePercentage() {
         return uptimePercentage;
+    }
+
+    public double getAverageResponseTimeMs() {
+        return averageResponseTimeMs;
+    }
+
+    public long getFailedChecksLast24Hours() {
+        return failedChecksLast24Hours;
     }
 }

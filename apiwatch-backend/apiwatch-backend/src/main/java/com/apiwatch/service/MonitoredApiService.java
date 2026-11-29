@@ -5,9 +5,15 @@ import com.apiwatch.dto.CreateMonitoredApiRequest;
 import com.apiwatch.dto.MonitoredApiResponse;
 import com.apiwatch.entity.MonitoredApi;
 import com.apiwatch.entity.User;
+import com.apiwatch.entity.ApiAuthType;
 import com.apiwatch.repository.MonitoredApiRepository;
 import com.apiwatch.repository.UserRepository;
+import com.apiwatch.security.EncryptionService;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,13 +27,16 @@ public class MonitoredApiService {
 
     private final MonitoredApiRepository monitoredApiRepository;
     private final UserRepository userRepository;
+    private final EncryptionService encryptionService;
 
     public MonitoredApiService(
             MonitoredApiRepository monitoredApiRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            EncryptionService encryptionService
     ) {
         this.monitoredApiRepository = monitoredApiRepository;
         this.userRepository = userRepository;
+        this.encryptionService = encryptionService;
     }
 
     // 1. Register a new API
@@ -68,6 +77,93 @@ public class MonitoredApiService {
         return apis.stream()
                 .map(this::convertToResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MonitoredApiResponse> searchMyApis(
+            String email,
+            String keyword
+    ) {
+        if (keyword == null || keyword.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Search keyword cannot be empty"
+            );
+        }
+
+        List<MonitoredApi> apis = monitoredApiRepository
+                .findByUser_EmailAndApiNameContainingIgnoreCaseOrderByCreatedAtDesc(
+                        normalizeEmail(email),
+                        keyword.trim()
+                );
+
+        return apis.stream()
+                .map(this::convertToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MonitoredApiResponse> getMyApisSorted(
+            String email,
+            int page,
+            int size,
+            String sortBy,
+            String direction,
+            Integer active
+    ) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page must be >= 0 and size must be between 1 and 100"
+            );
+        }
+
+        if (!List.of("apiName", "createdAt", "apiId").contains(sortBy)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid sort field"
+            );
+        }
+
+        Sort.Direction sortDirection;
+        try {
+            sortDirection = Sort.Direction.fromString(direction);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Direction must be ASC or DESC"
+            );
+        }
+
+        String normalizedEmail = email.trim().toLowerCase();
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortBy)
+        );
+
+        Page<MonitoredApi> apis;
+        if (active == null) {
+            apis = monitoredApiRepository.findAllByUser_Email(
+                    normalizedEmail,
+                    pageable
+            );
+        } else {
+            if (active != 0 && active != 1) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Active must be 0 or 1"
+                );
+            }
+
+            apis = monitoredApiRepository.findAllByUser_EmailAndIsActive(
+                    normalizedEmail,
+                    active,
+                    pageable
+            );
+        }
+
+        return apis.map(this::convertToResponse);
     }
 
     // 3. Get API by ID with ownership validation
@@ -141,6 +237,16 @@ public class MonitoredApiService {
             MonitoredApi api,
             CreateMonitoredApiRequest request
     ) {
+        boolean hasJsonPath = request.getExpectedJsonPath() != null
+                && !request.getExpectedJsonPath().isBlank();
+        boolean hasExpectedJsonValue = request.getExpectedJsonValue() != null;
+        if (hasJsonPath != hasExpectedJsonValue) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Expected JSON path and value must be configured together"
+            );
+        }
+
         api.setApiName(request.getApiName().trim());
         api.setApiUrl(request.getApiUrl().trim());
         api.setHttpMethod(
@@ -148,6 +254,33 @@ public class MonitoredApiService {
         );
         api.setExpectedStatus(request.getExpectedStatus());
         api.setIntervalSeconds(request.getIntervalSeconds());
+        api.setTimeoutSeconds(request.getTimeoutSeconds());
+        api.setRetryAttempts(request.getRetryAttempts());
+        api.setRequestHeaders(request.getRequestHeaders());
+        api.setRequestBody(request.getRequestBody());
+        api.setExpectedResponseText(request.getExpectedResponseText());
+        api.setExpectedJsonPath(request.getExpectedJsonPath());
+        api.setExpectedJsonValue(request.getExpectedJsonValue());
+        api.setMaxResponseTimeMs(request.getMaxResponseTimeMs());
+        api.setAlertEnabled(request.getAlertEnabled());
+
+        ApiAuthType authType = request.getAuthType() == null
+                ? ApiAuthType.NONE
+                : request.getAuthType();
+        api.setAuthType(authType);
+        api.setAuthUsername(request.getAuthUsername());
+        api.setAuthHeaderName(request.getAuthHeaderName());
+
+        if (authType == ApiAuthType.NONE) {
+            api.setAuthSecret(null);
+        } else if (request.getAuthSecret() != null
+                && !request.getAuthSecret().isEmpty()) {
+            api.setAuthSecret(
+                    encryptionService.encrypt(request.getAuthSecret())
+            );
+        } else if (api.getApiId() == null) {
+            api.setAuthSecret(null);
+        }
     }
 
     // Normalize email

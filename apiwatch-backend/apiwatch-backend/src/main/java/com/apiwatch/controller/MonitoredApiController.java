@@ -5,6 +5,7 @@ import com.apiwatch.dto.CreateMonitoredApiRequest;
 import com.apiwatch.dto.MonitoredApiResponse;
 import com.apiwatch.service.MonitoredApiService;
 
+import org.springframework.data.domain.Page;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -52,6 +53,42 @@ public class MonitoredApiController {
         List<MonitoredApiResponse> apis =
                 monitoredApiService.getMyApis(
                         userDetails.getUsername()
+                );
+
+        return ResponseEntity.ok(apis);
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<MonitoredApiResponse>> searchMyApis(
+            @RequestParam String keyword,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        List<MonitoredApiResponse> results =
+                monitoredApiService.searchMyApis(
+                        userDetails.getUsername(),
+                        keyword
+                );
+
+        return ResponseEntity.ok(results);
+    }
+
+    @GetMapping("/list")
+    public ResponseEntity<Page<MonitoredApiResponse>> getSortedApis(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "DESC") String direction,
+            @RequestParam(required = false) Integer active,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        Page<MonitoredApiResponse> apis =
+                monitoredApiService.getMyApisSorted(
+                        userDetails.getUsername(),
+                        page,
+                        size,
+                        sortBy,
+                        direction,
+                        active
                 );
 
         return ResponseEntity.ok(apis);

@@ -13,6 +13,7 @@ public class ApiCheckHistoryResponse {
     private Integer isSuccess;
     private String errorMessage;
     private LocalDateTime checkedAt;
+    private String responseBody;
 
     public ApiCheckHistoryResponse(
             Long resultId,
@@ -21,7 +22,8 @@ public class ApiCheckHistoryResponse {
             Long responseTimeMs,
             Integer isSuccess,
             String errorMessage,
-            LocalDateTime checkedAt
+            LocalDateTime checkedAt,
+            String responseBody
     ) {
         this.resultId = resultId;
         this.apiId = apiId;
@@ -30,6 +32,7 @@ public class ApiCheckHistoryResponse {
         this.isSuccess = isSuccess;
         this.errorMessage = errorMessage;
         this.checkedAt = checkedAt;
+        this.responseBody = responseBody;
     }
 
     public static ApiCheckHistoryResponse from(ApiCheckResult result) {
@@ -40,7 +43,8 @@ public class ApiCheckHistoryResponse {
                 result.getResponseTimeMs(),
                 result.getIsSuccess(),
                 result.getErrorMessage(),
-                result.getCheckedAt()
+                result.getCheckedAt(),
+                result.getResponseBody()
         );
     }
 
@@ -51,4 +55,5 @@ public class ApiCheckHistoryResponse {
     public Integer getIsSuccess() { return isSuccess; }
     public String getErrorMessage() { return errorMessage; }
     public LocalDateTime getCheckedAt() { return checkedAt; }
+    public String getResponseBody() { return responseBody; }
 }

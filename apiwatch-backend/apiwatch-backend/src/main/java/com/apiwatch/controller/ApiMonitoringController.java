@@ -6,25 +6,38 @@ import com.apiwatch.dto.ApiCheckHistoryResponse;
 import com.apiwatch.dto.ApiStatisticsResponse;
 import com.apiwatch.dto.DashboardStatisticsResponse;
 import com.apiwatch.dto.ApiHealthResponse;
+import com.apiwatch.dto.ApiResponseTimeStatistics;
+import com.apiwatch.dto.ApiResponseTimeTrendResponse;
+import com.apiwatch.dto.MonitoringAnalyticsResponse;
+import com.apiwatch.dto.DailyMonitoringAnalyticsResponse;
 import com.apiwatch.service.ApiMonitoringService;
+import com.apiwatch.service.MonitoringRateLimitService;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/monitoring")
 public class ApiMonitoringController {
 
     private final ApiMonitoringService monitoringService;
+    private final MonitoringRateLimitService rateLimitService;
 
     public ApiMonitoringController(
-            ApiMonitoringService monitoringService
+            ApiMonitoringService monitoringService,
+            MonitoringRateLimitService rateLimitService
     ) {
         this.monitoringService = monitoringService;
+        this.rateLimitService = rateLimitService;
     }
 
     @PostMapping("/{apiId}/check")
@@ -32,10 +45,15 @@ public class ApiMonitoringController {
             @PathVariable Long apiId,
             @AuthenticationPrincipal UserDetails userDetails
     ) {
-        var result = monitoringService.checkApi(
-                apiId,
-                userDetails.getUsername()
-        );
+        String email = userDetails.getUsername();
+        if (!rateLimitService.isAllowed(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Rate limit exceeded. Try again after one minute."
+            );
+        }
+
+        var result = monitoringService.checkApi(apiId, email);
 
         return ResponseEntity.ok(ApiCheckResultResponse.from(result));
     }
@@ -51,6 +69,70 @@ public class ApiMonitoringController {
         ));
     }
 
+    @GetMapping("/{apiId}/history/paginated")
+    public ResponseEntity<Page<ApiCheckHistoryResponse>> getPaginatedApiHistory(
+            @PathVariable Long apiId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        Page<ApiCheckHistoryResponse> history =
+                monitoringService.getPaginatedApiHistory(
+                        apiId,
+                        userDetails.getUsername(),
+                        page,
+                        size
+                );
+
+        return ResponseEntity.ok(history);
+    }
+
+    @GetMapping("/{apiId}/history/filter")
+    public ResponseEntity<Page<ApiCheckHistoryResponse>> getFilteredApiHistory(
+            @PathVariable Long apiId,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        Page<ApiCheckHistoryResponse> history =
+                monitoringService.getFilteredApiHistory(
+                        apiId,
+                        userDetails.getUsername(),
+                        startDate,
+                        endDate,
+                        page,
+                        size
+                );
+
+        return ResponseEntity.ok(history);
+    }
+
+    @GetMapping("/{apiId}/history/status")
+    public ResponseEntity<Page<ApiCheckHistoryResponse>> getHistoryByStatus(
+            @PathVariable Long apiId,
+            @RequestParam(defaultValue = "ALL") String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        Page<ApiCheckHistoryResponse> history =
+                monitoringService.getHistoryByStatus(
+                        apiId,
+                        userDetails.getUsername(),
+                        status,
+                        page,
+                        size
+                );
+
+        return ResponseEntity.ok(history);
+    }
+
     @GetMapping("/{apiId}/statistics")
     public ResponseEntity<ApiStatisticsResponse> getApiStatistics(
             @PathVariable Long apiId,
@@ -62,6 +144,34 @@ public class ApiMonitoringController {
         );
 
         return ResponseEntity.ok(statistics);
+    }
+
+    @GetMapping("/{apiId}/response-time")
+    public ResponseEntity<ApiResponseTimeStatistics> getResponseTimeStatistics(
+            @PathVariable Long apiId,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        ApiResponseTimeStatistics statistics =
+                monitoringService.getResponseTimeStatistics(
+                        apiId,
+                        userDetails.getUsername()
+                );
+
+        return ResponseEntity.ok(statistics);
+    }
+
+    @GetMapping("/{apiId}/response-time/trend")
+    public ResponseEntity<List<ApiResponseTimeTrendResponse>> getResponseTimeTrend(
+            @PathVariable Long apiId,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        List<ApiResponseTimeTrendResponse> trend =
+                monitoringService.getResponseTimeTrend(
+                        apiId,
+                        userDetails.getUsername()
+                );
+
+        return ResponseEntity.ok(trend);
     }
 
     @GetMapping("/dashboard")
@@ -86,5 +196,23 @@ public class ApiMonitoringController {
                 );
 
         return ResponseEntity.ok(healthList);
+    }
+
+    @GetMapping("/analytics")
+    public ResponseEntity<MonitoringAnalyticsResponse> getAnalytics(
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        return ResponseEntity.ok(
+                monitoringService.getAnalytics(userDetails.getUsername())
+        );
+    }
+
+    @GetMapping("/analytics/daily")
+    public ResponseEntity<List<DailyMonitoringAnalyticsResponse>> getDailyAnalytics(
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        return ResponseEntity.ok(
+                monitoringService.getDailyAnalytics(userDetails.getUsername())
+        );
     }
 }
