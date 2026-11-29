@@ -1,0 +1,122 @@
+
+package com.apiwatch.controller;
+
+import com.apiwatch.dto.CreateMonitoredApiRequest;
+import com.apiwatch.dto.MonitoredApiResponse;
+import com.apiwatch.service.MonitoredApiService;
+
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/monitored-apis")
+public class MonitoredApiController {
+
+    private final MonitoredApiService monitoredApiService;
+
+    public MonitoredApiController(
+            MonitoredApiService monitoredApiService
+    ) {
+        this.monitoredApiService = monitoredApiService;
+    }
+
+    // 1. Register a new monitored API
+    @PostMapping
+    public ResponseEntity<MonitoredApiResponse> createApi(
+            @Valid @RequestBody CreateMonitoredApiRequest request,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        MonitoredApiResponse response =
+                monitoredApiService.createApi(
+                        userDetails.getUsername(),
+                        request
+                );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+    // 2. Get all APIs belonging to the logged-in user
+    @GetMapping
+    public ResponseEntity<List<MonitoredApiResponse>> getMyApis(
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        List<MonitoredApiResponse> apis =
+                monitoredApiService.getMyApis(
+                        userDetails.getUsername()
+                );
+
+        return ResponseEntity.ok(apis);
+    }
+
+    // 3. Get a monitored API by ID
+    @GetMapping("/{id}")
+    public ResponseEntity<MonitoredApiResponse> getApiById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        MonitoredApiResponse response =
+                monitoredApiService.getApiById(
+                        id,
+                        userDetails.getUsername()
+                );
+
+        return ResponseEntity.ok(response);
+    }
+
+    // 4. Update monitored API configuration
+    @PutMapping("/{id}")
+    public ResponseEntity<MonitoredApiResponse> updateApi(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateMonitoredApiRequest request,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        MonitoredApiResponse response =
+                monitoredApiService.updateApi(
+                        id,
+                        userDetails.getUsername(),
+                        request
+                );
+
+        return ResponseEntity.ok(response);
+    }
+
+    // 5. Activate or deactivate API monitoring
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<MonitoredApiResponse> updateApiStatus(
+            @PathVariable Long id,
+            @RequestParam boolean active,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        MonitoredApiResponse response =
+                monitoredApiService.setApiActive(
+                        userDetails.getUsername(),
+                        id,
+                        active
+                );
+
+        return ResponseEntity.ok(response);
+    }
+
+    // 6. Delete a monitored API
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteApi(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        monitoredApiService.deleteApi(
+                userDetails.getUsername(),
+                id
+        );
+
+        return ResponseEntity.noContent().build();
+    }
+}

@@ -1,0 +1,209 @@
+{
+  "info": {
+    "name": "APIWatch Local API",
+    "description": "Local smoke-test flow: log in, register a monitored API, list it, and trigger a check.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081" },
+    { "key": "email", "value": "" },
+    { "key": "password", "value": "" },
+    { "key": "accessToken", "value": "" },
+    { "key": "apiId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.accessToken, 'accessToken in login response').to.be.a('string').and.not.empty;",
+              "pm.collectionVariables.set('accessToken', body.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "auth": { "type": "noauth" }
+    },
+    {
+      "name": "2. Register monitored API",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('API registered', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.apiId, 'apiId in registration response').to.exist;",
+              "pm.collectionVariables.set('apiId', body.apiId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"apiName\": \"JSONPlaceholder Test API\",\n  \"apiUrl\": \"https://jsonplaceholder.typicode.com/posts/1\",\n  \"httpMethod\": \"GET\",\n  \"expectedStatus\": 200,\n  \"intervalSeconds\": 60\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/monitored-apis"
+      }
+    },
+    {
+      "name": "3. List my monitored APIs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitored-apis"
+      }
+    },
+    {
+      "name": "4. Trigger monitoring check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Check result is returned', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/check"
+      }
+    },
+    {
+      "name": "5. Get monitoring history",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('History request succeeds', function () { pm.response.to.have.status(200); });",
+              "const history = pm.response.json();",
+              "pm.test('History is an array', function () { pm.expect(history).to.be.an('array'); });",
+              "if (history.length > 0) {",
+              "  pm.test('History entries include result fields', function () {",
+              "    pm.expect(history[0]).to.have.property('resultId');",
+              "    pm.expect(history[0]).to.have.property('apiId');",
+              "    pm.expect(history[0]).to.have.property('httpStatus');",
+              "    pm.expect(history[0]).to.have.property('responseTimeMs');",
+              "    pm.expect(history[0]).to.have.property('isSuccess');",
+              "    pm.expect(history[0]).to.have.property('checkedAt');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/history"
+      }
+    },
+    {
+      "name": "6. Get API uptime statistics",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statistics request succeeds', function () { pm.response.to.have.status(200); });",
+              "const stats = pm.response.json();",
+              "pm.test('Statistics include counts and uptime', function () {",
+              "  pm.expect(stats.apiId).to.exist;",
+              "  pm.expect(stats.totalChecks).to.be.a('number');",
+              "  pm.expect(stats.successfulChecks).to.be.a('number');",
+              "  pm.expect(stats.failedChecks).to.be.a('number');",
+              "  pm.expect(stats.uptimePercentage).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/{{apiId}}/statistics"
+      }
+    },
+    {
+      "name": "7. Get dashboard statistics",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Dashboard request succeeds', function () { pm.response.to.have.status(200); });",
+              "const dashboard = pm.response.json();",
+              "pm.test('Dashboard includes user-scoped metrics', function () {",
+              "  pm.expect(dashboard.totalApis).to.be.a('number');",
+              "  pm.expect(dashboard.activeApis).to.be.a('number');",
+              "  pm.expect(dashboard.inactiveApis).to.be.a('number');",
+              "  pm.expect(dashboard.totalChecks).to.be.a('number');",
+              "  pm.expect(dashboard.successfulChecks).to.be.a('number');",
+              "  pm.expect(dashboard.failedChecks).to.be.a('number');",
+              "  pm.expect(dashboard.uptimePercentage).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/dashboard"
+      }
+    },
+    {
+      "name": "8. Get API health statuses",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Health request succeeds', function () { pm.response.to.have.status(200); });",
+              "const health = pm.response.json();",
+              "pm.test('Health response is an array', function () { pm.expect(health).to.be.an('array'); });",
+              "if (health.length > 0) {",
+              "  pm.test('Health entries use a supported status', function () {",
+              "    pm.expect(['UP', 'DOWN', 'INACTIVE', 'UNKNOWN']).to.include(health[0].healthStatus);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/monitoring/health"
+      }
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  }
+}
