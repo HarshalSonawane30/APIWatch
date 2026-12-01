@@ -1,8 +1,9 @@
-.git
-.idea
-.vscode
-src
-.mvn
-.m2
+.git/
+.idea/
+.vscode/
+target/
+logs/
 *.log
-target/*-original.jar
+.env
+.env.*
+.m2/

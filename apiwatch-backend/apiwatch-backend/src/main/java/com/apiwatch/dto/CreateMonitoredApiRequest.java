@@ -73,6 +73,11 @@ public class CreateMonitoredApiRequest {
     @Max(1)
     private Integer alertEnabled = 1;
 
+    @NotNull
+    @Min(1)
+    @Max(20)
+    private Integer consecutiveFailureThreshold = 3;
+
     private ApiAuthType authType = ApiAuthType.NONE;
 
     private String authUsername;
@@ -194,6 +199,14 @@ public class CreateMonitoredApiRequest {
 
     public void setAlertEnabled(Integer alertEnabled) {
         this.alertEnabled = alertEnabled;
+    }
+
+    public Integer getConsecutiveFailureThreshold() {
+        return consecutiveFailureThreshold;
+    }
+
+    public void setConsecutiveFailureThreshold(Integer consecutiveFailureThreshold) {
+        this.consecutiveFailureThreshold = consecutiveFailureThreshold;
     }
 
     public ApiAuthType getAuthType() {

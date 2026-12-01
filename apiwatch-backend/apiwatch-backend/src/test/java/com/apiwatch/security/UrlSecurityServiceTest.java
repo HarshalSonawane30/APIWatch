@@ -29,6 +29,32 @@ class UrlSecurityServiceTest {
     }
 
     @Test
+    void rejectsCarrierGradeNatAddress() {
+        assertThrows(IllegalArgumentException.class,
+                () -> urlSecurityService.validateUrl("http://100.64.0.1/"));
+    }
+
+    @Test
+    void rejectsUniqueLocalIpv6Address() {
+        assertThrows(IllegalArgumentException.class,
+                () -> urlSecurityService.validateUrl("http://[fc00::1]/"));
+    }
+
+    @Test
+    void rejectsUnsupportedSchemeAndUrlCredentials() {
+        assertThrows(IllegalArgumentException.class,
+                () -> urlSecurityService.validateUrl("file:///etc/passwd"));
+        assertThrows(IllegalArgumentException.class,
+                () -> urlSecurityService.validateUrl("https://user:pass@1.1.1.1/"));
+    }
+
+    @Test
+    void rejectsUnapprovedPorts() {
+        assertThrows(IllegalArgumentException.class,
+                () -> urlSecurityService.validateUrl("https://1.1.1.1:8443/"));
+    }
+
+    @Test
     void allowsPublicHttpAddress() {
         assertDoesNotThrow(
                 () -> urlSecurityService.validateUrl("https://1.1.1.1/dns-query")

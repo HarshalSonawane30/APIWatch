@@ -13,6 +13,7 @@ public class MonitoredApiResponse {
     private Integer intervalSeconds;
     private Integer isActive;
     private LocalDateTime createdAt;
+    private Integer consecutiveFailureThreshold;
 
     public MonitoredApiResponse(
             Long apiId,
@@ -32,6 +33,30 @@ public class MonitoredApiResponse {
         this.intervalSeconds = intervalSeconds;
         this.isActive = isActive;
         this.createdAt = createdAt;
+    }
+
+    public MonitoredApiResponse(
+            Long apiId,
+            String apiName,
+            String apiUrl,
+            String httpMethod,
+            Integer expectedStatus,
+            Integer intervalSeconds,
+            Integer isActive,
+            LocalDateTime createdAt,
+            Integer consecutiveFailureThreshold
+    ) {
+        this(
+                apiId,
+                apiName,
+                apiUrl,
+                httpMethod,
+                expectedStatus,
+                intervalSeconds,
+                isActive,
+                createdAt
+        );
+        this.consecutiveFailureThreshold = consecutiveFailureThreshold;
     }
 
     public Long getApiId() {
@@ -64,5 +89,9 @@ public class MonitoredApiResponse {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public Integer getConsecutiveFailureThreshold() {
+        return consecutiveFailureThreshold;
     }
 }

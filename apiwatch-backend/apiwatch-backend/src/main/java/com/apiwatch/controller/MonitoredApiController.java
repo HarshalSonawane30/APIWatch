@@ -3,6 +3,8 @@ package com.apiwatch.controller;
 
 import com.apiwatch.dto.CreateMonitoredApiRequest;
 import com.apiwatch.dto.MonitoredApiResponse;
+import com.apiwatch.dto.ApiConfigVersionResponse;
+import com.apiwatch.service.ApiConfigVersionService;
 import com.apiwatch.service.MonitoredApiService;
 
 import org.springframework.data.domain.Page;
@@ -21,11 +23,14 @@ import java.util.List;
 public class MonitoredApiController {
 
     private final MonitoredApiService monitoredApiService;
+    private final ApiConfigVersionService apiConfigVersionService;
 
     public MonitoredApiController(
-            MonitoredApiService monitoredApiService
+            MonitoredApiService monitoredApiService,
+            ApiConfigVersionService apiConfigVersionService
     ) {
         this.monitoredApiService = monitoredApiService;
+        this.apiConfigVersionService = apiConfigVersionService;
     }
 
     // 1. Register a new monitored API
@@ -155,5 +160,16 @@ public class MonitoredApiController {
         );
 
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/versions")
+    public ResponseEntity<List<ApiConfigVersionResponse>> getVersions(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        return ResponseEntity.ok(apiConfigVersionService.getVersions(
+                id,
+                userDetails.getUsername()
+        ));
     }
 }

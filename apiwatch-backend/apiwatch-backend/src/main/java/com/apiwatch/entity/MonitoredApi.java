@@ -70,6 +70,9 @@ public class MonitoredApi {
     @Column(name = "ALERT_ENABLED", nullable = false)
     private Integer alertEnabled = 1;
 
+    @Column(name = "CONSECUTIVE_FAILURE_THRESHOLD", nullable = false)
+    private Integer consecutiveFailureThreshold = 3;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "AUTH_TYPE", length = 30)
     private ApiAuthType authType = ApiAuthType.NONE;
@@ -226,6 +229,14 @@ public class MonitoredApi {
 
     public void setAlertEnabled(Integer alertEnabled) {
         this.alertEnabled = alertEnabled;
+    }
+
+    public Integer getConsecutiveFailureThreshold() {
+        return consecutiveFailureThreshold;
+    }
+
+    public void setConsecutiveFailureThreshold(Integer consecutiveFailureThreshold) {
+        this.consecutiveFailureThreshold = consecutiveFailureThreshold;
     }
 
     public ApiAuthType getAuthType() {

@@ -45,9 +45,27 @@ public interface ApiCheckResultRepository
     findFirstByMonitoredApi_ApiIdOrderByCheckedAtDesc(Long apiId);
 
     List<ApiCheckResult>
+    findTop20ByMonitoredApi_ApiIdOrderByCheckedAtDesc(Long apiId);
+
+    List<ApiCheckResult>
     findAllByMonitoredApi_User_EmailAndCheckedAtGreaterThanEqualOrderByCheckedAtAsc(
             String email,
             LocalDateTime startDate
+    );
+
+    List<ApiCheckResult>
+    findTop10001ByMonitoredApi_User_EmailAndCheckedAtBetweenOrderByCheckedAtAsc(
+            String email,
+            LocalDateTime startDate,
+            LocalDateTime endDate
+    );
+
+    List<ApiCheckResult>
+    findAllByMonitoredApi_ApiIdAndMonitoredApi_User_EmailAndCheckedAtGreaterThanEqualAndCheckedAtLessThan(
+            Long apiId,
+            String email,
+            LocalDateTime startDate,
+            LocalDateTime endDateExclusive
     );
 
     long countByMonitoredApi_ApiIdAndIsSuccess(

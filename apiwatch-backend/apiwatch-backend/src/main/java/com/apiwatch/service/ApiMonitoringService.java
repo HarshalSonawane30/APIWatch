@@ -14,12 +14,14 @@ import com.apiwatch.dto.ApiStatisticsResponse;
 import com.apiwatch.dto.DashboardStatisticsResponse;
 import com.apiwatch.dto.DailyMonitoringAnalyticsResponse;
 import com.apiwatch.dto.MonitoringAnalyticsResponse;
+import com.apiwatch.dto.SlaReportResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.apiwatch.repository.ApiCheckResultRepository;
 import com.apiwatch.repository.MonitoredApiRepository;
 import com.apiwatch.security.UrlSecurityService;
 import com.apiwatch.security.EncryptionService;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -29,6 +31,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
@@ -59,9 +63,11 @@ public class ApiMonitoringService {
     private final ApiCheckResultRepository resultRepository;
     private final MonitoredApiRepository apiRepository;
     private final EmailAlertService emailAlertService;
+    private final ApiIncidentService incidentService;
     private final ObjectMapper objectMapper;
     private final UrlSecurityService urlSecurityService;
     private final EncryptionService encryptionService;
+    private final NotificationPreferenceService notificationPreferenceService;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -76,12 +82,58 @@ public class ApiMonitoringService {
             UrlSecurityService urlSecurityService,
             EncryptionService encryptionService
     ) {
+        this(
+                resultRepository,
+                apiRepository,
+                emailAlertService,
+                null,
+                objectMapper,
+                urlSecurityService,
+                encryptionService,
+                null
+        );
+    }
+
+    public ApiMonitoringService(
+            ApiCheckResultRepository resultRepository,
+            MonitoredApiRepository apiRepository,
+            EmailAlertService emailAlertService,
+            ApiIncidentService incidentService,
+            ObjectMapper objectMapper,
+            UrlSecurityService urlSecurityService,
+            EncryptionService encryptionService
+    ) {
+        this(
+                resultRepository,
+                apiRepository,
+                emailAlertService,
+                incidentService,
+                objectMapper,
+                urlSecurityService,
+                encryptionService,
+                null
+        );
+    }
+
+    @Autowired
+    public ApiMonitoringService(
+            ApiCheckResultRepository resultRepository,
+            MonitoredApiRepository apiRepository,
+            EmailAlertService emailAlertService,
+            ApiIncidentService incidentService,
+            ObjectMapper objectMapper,
+            UrlSecurityService urlSecurityService,
+            EncryptionService encryptionService,
+            NotificationPreferenceService notificationPreferenceService
+    ) {
         this.resultRepository = resultRepository;
         this.apiRepository = apiRepository;
         this.emailAlertService = emailAlertService;
+        this.incidentService = incidentService;
         this.objectMapper = objectMapper;
         this.urlSecurityService = urlSecurityService;
         this.encryptionService = encryptionService;
+        this.notificationPreferenceService = notificationPreferenceService;
     }
 
     @Transactional
@@ -100,13 +152,16 @@ public class ApiMonitoringService {
             );
         }
 
+        logger.info("Starting API check for API ID: {}", apiId);
+
         ApiCheckResult result = new ApiCheckResult();
         result.setMonitoredApi(api);
 
         long startTime = System.nanoTime();
 
         try {
-            validateRequestBody(api.getRequestBody());
+            String requestBody = getDecryptedRequestBody(api);
+            validateRequestBody(requestBody);
 
             // 2. Validate the destination before making a request
             urlSecurityService.validateUrl(api.getApiUrl());
@@ -117,7 +172,7 @@ public class ApiMonitoringService {
                     .uri(uri)
                     .timeout(Duration.ofSeconds(api.getTimeoutSeconds()));
 
-            String headersJson = api.getRequestHeaders();
+            String headersJson = getDecryptedRequestHeaders(api);
             ApiAuthType authType = api.getAuthType() == null
                     ? ApiAuthType.NONE
                     : api.getAuthType();
@@ -170,7 +225,6 @@ public class ApiMonitoringService {
 
             applyAuthentication(requestBuilder, api);
 
-            String requestBody = api.getRequestBody();
             String method = api.getHttpMethod().toUpperCase();
             boolean supportsBody = method.equals("POST")
                     || method.equals("PUT")
@@ -300,6 +354,7 @@ public class ApiMonitoringService {
         } catch (InterruptedException ex) {
 
             Thread.currentThread().interrupt();
+            logger.warn("API check was interrupted. API ID: {}", apiId);
 
             result.setResponseTimeMs(
                     (System.nanoTime() - startTime) / 1_000_000
@@ -308,6 +363,12 @@ public class ApiMonitoringService {
             result.setErrorMessage("API check was interrupted");
 
         } catch (Exception ex) {
+
+            logger.warn(
+                    "API check failed. API ID: {}, failure type: {}",
+                    apiId,
+                    ex.getClass().getSimpleName()
+            );
 
             result.setResponseTimeMs(
                     (System.nanoTime() - startTime) / 1_000_000
@@ -327,6 +388,42 @@ public class ApiMonitoringService {
 
         // 7. Save result in Oracle
         ApiCheckResult savedResult = resultRepository.save(result);
+
+        if (Integer.valueOf(1).equals(savedResult.getIsSuccess())) {
+            logger.info(
+                    "API check completed. API ID: {}, status: {}, response time: {} ms",
+                    apiId,
+                    savedResult.getHttpStatus(),
+                    savedResult.getResponseTimeMs()
+            );
+        } else {
+            logger.warn(
+                    "API check failed. API ID: {}, status: {}, response time: {} ms",
+                    apiId,
+                    savedResult.getHttpStatus(),
+                    savedResult.getResponseTimeMs()
+            );
+        }
+
+        if (savedResult.getIsSuccess() != null
+                && savedResult.getIsSuccess() == 0
+                && incidentService != null
+                && hasConsecutiveFailures(api)) {
+            incidentService.openIncident(
+                    api,
+                    "API failed " +
+                            api.getConsecutiveFailureThreshold() +
+                            " consecutive checks"
+            );
+        } else if (savedResult.getIsSuccess() != null
+                && savedResult.getIsSuccess() == 1
+                && incidentService != null) {
+            boolean incidentResolved =
+                    incidentService.resolveIncident(api);
+            if (incidentResolved) {
+                sendRecoveryAlertAfterCommit(api);
+            }
+        }
 
         if (shouldSendFailureAlert(savedResult.getIsSuccess(), api)) {
             try {
@@ -349,6 +446,57 @@ public class ApiMonitoringService {
         }
 
         return savedResult;
+    }
+
+    private void sendRecoveryAlertAfterCommit(MonitoredApi api) {
+        String recipient = api.getUser().getEmail();
+        Runnable sendAlert = () -> {
+            if (notificationPreferenceService == null
+                    || notificationPreferenceService
+                    .isRecoveryEmailEnabled(recipient)) {
+                emailAlertService.sendRecoveryAlert(
+                        recipient,
+                        api.getApiName(),
+                        api.getApiUrl()
+                );
+            }
+        };
+
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            sendAlert.run();
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        sendAlert.run();
+                    }
+                }
+        );
+    }
+
+    private boolean hasConsecutiveFailures(MonitoredApi api) {
+        List<ApiCheckResult> recentResults =
+                resultRepository.findTop20ByMonitoredApi_ApiIdOrderByCheckedAtDesc(
+                        api.getApiId()
+                );
+
+        int threshold = api.getConsecutiveFailureThreshold() == null
+                ? 3
+                : api.getConsecutiveFailureThreshold();
+
+        if (recentResults == null || recentResults.size() < threshold) {
+            return false;
+        }
+
+        return recentResults.stream()
+                .limit(threshold)
+                .allMatch(result ->
+                        result.getIsSuccess() != null
+                                && result.getIsSuccess() == 0
+                );
     }
 
     private void applyAuthentication(
@@ -420,7 +568,7 @@ public class ApiMonitoringService {
 
     private boolean requestBodyIsJsonHeaderPresent(MonitoredApi api) {
         try {
-            String headersJson = api.getRequestHeaders();
+            String headersJson = getDecryptedRequestHeaders(api);
             if (headersJson == null || headersJson.isBlank()) {
                 return false;
             }
@@ -435,6 +583,34 @@ public class ApiMonitoringService {
         } catch (Exception exception) {
             throw new IllegalArgumentException("Invalid request headers JSON");
         }
+    }
+
+    private String getDecryptedRequestHeaders(MonitoredApi api) {
+        String storedHeaders = api.getRequestHeaders();
+        if (storedHeaders == null || storedHeaders.isBlank()) {
+            return storedHeaders;
+        }
+        if (storedHeaders.startsWith("v1:")) {
+            return encryptionService.decrypt(storedHeaders);
+        }
+
+        // Upgrade legacy plaintext configuration when the API is next checked.
+        api.setRequestHeaders(encryptionService.encrypt(storedHeaders));
+        return storedHeaders;
+    }
+
+    private String getDecryptedRequestBody(MonitoredApi api) {
+        String storedBody = api.getRequestBody();
+        if (storedBody == null || storedBody.isBlank()) {
+            return storedBody;
+        }
+        if (storedBody.startsWith("v1:")) {
+            return encryptionService.decrypt(storedBody);
+        }
+
+        // Upgrade legacy plaintext configuration when the API is next checked.
+        api.setRequestBody(encryptionService.encrypt(storedBody));
+        return storedBody;
     }
 
     private boolean validateJsonResponse(
@@ -475,7 +651,11 @@ public class ApiMonitoringService {
             MonitoredApi api
     ) {
         return Integer.valueOf(0).equals(isSuccess)
-                && Integer.valueOf(1).equals(api.getAlertEnabled());
+                && Integer.valueOf(1).equals(api.getAlertEnabled())
+                && (notificationPreferenceService == null
+                || notificationPreferenceService.isFailureEmailEnabled(
+                        api.getUser().getEmail()
+                ));
     }
 
     private void validateRequestBody(String requestBody) {
@@ -773,6 +953,63 @@ public class ApiMonitoringService {
                 successfulChecks,
                 failedChecks,
                 uptimePercentage
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public SlaReportResponse getSlaReport(
+            Long apiId,
+            String email,
+            LocalDate startDate,
+            LocalDate endDate,
+            double targetSla
+    ) {
+        if (startDate == null || endDate == null
+                || endDate.isBefore(startDate)
+                || !Double.isFinite(targetSla)
+                || targetSla <= 0.0
+                || targetSla > 100.0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid SLA report parameters"
+            );
+        }
+
+        String normalizedEmail = email.trim().toLowerCase(java.util.Locale.ROOT);
+        apiRepository.findByApiIdAndUser_Email(apiId, normalizedEmail)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Monitored API not found"
+                ));
+
+        List<ApiCheckResult> results = resultRepository
+                .findAllByMonitoredApi_ApiIdAndMonitoredApi_User_EmailAndCheckedAtGreaterThanEqualAndCheckedAtLessThan(
+                        apiId,
+                        normalizedEmail,
+                        startDate.atStartOfDay(),
+                        endDate.plusDays(1).atStartOfDay()
+                );
+
+        long total = results.size();
+        long successful = results.stream()
+                .filter(result -> Integer.valueOf(1).equals(result.getIsSuccess()))
+                .count();
+        long failed = total - successful;
+        double exactUptime = total == 0
+                ? 0.0
+                : successful * 100.0 / total;
+        double reportedUptime = Math.round(exactUptime * 100.0) / 100.0;
+
+        return new SlaReportResponse(
+                apiId,
+                startDate,
+                endDate,
+                total,
+                successful,
+                failed,
+                reportedUptime,
+                targetSla,
+                total > 0 && exactUptime >= targetSla
         );
     }
 

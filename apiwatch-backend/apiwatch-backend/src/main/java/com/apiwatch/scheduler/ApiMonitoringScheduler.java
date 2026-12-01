@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -17,6 +18,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 @Component
+@ConditionalOnProperty(
+        name = "apiwatch.scheduler.enabled",
+        havingValue = "true",
+        matchIfMissing = true
+)
 public class ApiMonitoringScheduler {
 
     private static final Logger logger =
@@ -62,8 +68,11 @@ public class ApiMonitoringScheduler {
                                 api.getUser().getEmail()
                         );
                     } catch (Exception ex) {
-                        logger.error("Monitoring failed for API {} ({})",
-                                apiId, api.getApiName(), ex);
+                        logger.error(
+                                "Monitoring failed for API {} (exception type: {})",
+                                apiId,
+                                ex.getClass().getSimpleName()
+                        );
                     } finally {
                         checksInFlight.remove(apiId);
                     }

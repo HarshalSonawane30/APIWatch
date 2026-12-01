@@ -6,10 +6,15 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface MonitoredApiRepository
@@ -42,6 +47,10 @@ public interface MonitoredApiRepository
             String email
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select api from MonitoredApi api where api.apiId = :apiId")
+    Optional<MonitoredApi> findByApiIdForUpdate(@Param("apiId") Long apiId);
+
     // Check whether an API belongs to a particular user
     boolean existsByApiIdAndUser_Email(
             Long apiId,
@@ -54,4 +63,7 @@ public interface MonitoredApiRepository
     long countByUser_Email(String email);
 
     long countByUser_EmailAndIsActive(String email, Integer isActive);
+
+    @Query("select distinct api.user.email from MonitoredApi api")
+    List<String> findDistinctOwnerEmails();
 }

@@ -28,15 +28,21 @@ public class MonitoredApiService {
     private final MonitoredApiRepository monitoredApiRepository;
     private final UserRepository userRepository;
     private final EncryptionService encryptionService;
+    private final ApiAuditService auditService;
+    private final ApiConfigVersionService apiConfigVersionService;
 
     public MonitoredApiService(
             MonitoredApiRepository monitoredApiRepository,
             UserRepository userRepository,
-            EncryptionService encryptionService
+            EncryptionService encryptionService,
+            ApiAuditService auditService,
+            ApiConfigVersionService apiConfigVersionService
     ) {
         this.monitoredApiRepository = monitoredApiRepository;
         this.userRepository = userRepository;
         this.encryptionService = encryptionService;
+        this.auditService = auditService;
+        this.apiConfigVersionService = apiConfigVersionService;
     }
 
     // 1. Register a new API
@@ -59,9 +65,15 @@ public class MonitoredApiService {
         applyConfiguration(api, request);
         api.setIsActive(1);
 
-        return convertToResponse(
-                monitoredApiRepository.save(api)
+        MonitoredApi savedApi = monitoredApiRepository.save(api);
+        apiConfigVersionService.saveVersion(savedApi, normalizeEmail(email));
+        auditService.logAction(
+                savedApi,
+                normalizeEmail(email),
+                "API_CREATED",
+                "Monitored API created"
         );
+        return convertToResponse(savedApi);
     }
 
     // 2. Get all APIs belonging to the logged-in user
@@ -186,9 +198,15 @@ public class MonitoredApiService {
 
         applyConfiguration(api, request);
 
-        return convertToResponse(
-                monitoredApiRepository.save(api)
+        MonitoredApi savedApi = monitoredApiRepository.save(api);
+        apiConfigVersionService.saveVersion(savedApi, normalizeEmail(email));
+        auditService.logAction(
+                savedApi,
+                normalizeEmail(email),
+                "API_UPDATED",
+                "Monitored API configuration updated"
         );
+        return convertToResponse(savedApi);
     }
 
     // 5. Activate or deactivate monitoring
@@ -198,12 +216,20 @@ public class MonitoredApiService {
             boolean active
     ) {
         MonitoredApi api = findOwnedApi(email, apiId);
-
+        boolean statusChanged = api.getIsActive() == null
+                || api.getIsActive() != (active ? 1 : 0);
         api.setIsActive(active ? 1 : 0);
 
-        return convertToResponse(
-                monitoredApiRepository.save(api)
-        );
+        MonitoredApi savedApi = monitoredApiRepository.save(api);
+        if (statusChanged) {
+            auditService.logAction(
+                    savedApi,
+                    normalizeEmail(email),
+                    active ? "API_ACTIVATED" : "API_DEACTIVATED",
+                    "API monitoring status changed"
+            );
+        }
+        return convertToResponse(savedApi);
     }
 
     // 6. Delete API
@@ -256,13 +282,16 @@ public class MonitoredApiService {
         api.setIntervalSeconds(request.getIntervalSeconds());
         api.setTimeoutSeconds(request.getTimeoutSeconds());
         api.setRetryAttempts(request.getRetryAttempts());
-        api.setRequestHeaders(request.getRequestHeaders());
-        api.setRequestBody(request.getRequestBody());
+        api.setRequestHeaders(encryptionService.encrypt(request.getRequestHeaders()));
+        api.setRequestBody(encryptionService.encrypt(request.getRequestBody()));
         api.setExpectedResponseText(request.getExpectedResponseText());
         api.setExpectedJsonPath(request.getExpectedJsonPath());
         api.setExpectedJsonValue(request.getExpectedJsonValue());
         api.setMaxResponseTimeMs(request.getMaxResponseTimeMs());
         api.setAlertEnabled(request.getAlertEnabled());
+        api.setConsecutiveFailureThreshold(
+                request.getConsecutiveFailureThreshold()
+        );
 
         ApiAuthType authType = request.getAuthType() == null
                 ? ApiAuthType.NONE
@@ -300,7 +329,8 @@ public class MonitoredApiService {
                 api.getExpectedStatus(),
                 api.getIntervalSeconds(),
                 api.getIsActive(),
-                api.getCreatedAt()
+                api.getCreatedAt(),
+                api.getConsecutiveFailureThreshold()
         );
     }
 }

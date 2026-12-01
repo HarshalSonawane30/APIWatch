@@ -4,6 +4,8 @@ package com.apiwatch.service;
 import com.apiwatch.dto.RegisterRequest;
 import com.apiwatch.dto.LoginRequest;
 import com.apiwatch.dto.UserResponse;
+import com.apiwatch.dto.UpdateProfileRequest;
+import com.apiwatch.dto.ChangePasswordRequest;
 import com.apiwatch.entity.User;
 import com.apiwatch.repository.UserRepository;
 
@@ -39,8 +41,6 @@ public class UserService {
     @Transactional
     public UserResponse registerUser(RegisterRequest request) {
 
-        System.out.println("STEP 1: Registration started");
-
         String email = request.getEmail()
                 .trim()
                 .toLowerCase(Locale.ROOT);
@@ -68,14 +68,8 @@ public class UserService {
         user.setRole("DEVELOPER");
         user.setIsActive(1);
 
-        System.out.println("STEP 2: Saving user");
-
         // Save user in Oracle
         User savedUser = userRepository.save(user);
-
-        System.out.println(
-                "STEP 3: User saved. ID = " + savedUser.getUserId()
-        );
 
         // Convert Entity into Response DTO
         UserResponse response = new UserResponse(
@@ -87,8 +81,6 @@ public class UserService {
                 savedUser.getCreatedAt()
         );
 
-        System.out.println("STEP 4: UserResponse created");
-
         return response;
     }
 
@@ -98,8 +90,6 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserResponse loginUser(LoginRequest request) {
-
-        System.out.println("LOGIN: Request received");
 
         String email = request.getEmail()
                 .trim()
@@ -164,6 +154,49 @@ public class UserService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public UserResponse getMyProfile(String email) {
+        return toResponse(findUserByEmail(email));
+    }
+
+    @Transactional
+    public UserResponse updateMyProfile(
+            String email,
+            UpdateProfileRequest request
+    ) {
+        User user = findUserByEmail(email);
+        user.setFullName(request.getFullName().trim());
+        return toResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public void changePassword(String email, ChangePasswordRequest request) {
+        User user = findUserByEmail(email);
+        if (!passwordEncoder.matches(
+                request.getCurrentPassword(),
+                user.getPasswordHash()
+        )) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Current password is incorrect"
+            );
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public UserResponse deactivateUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+        user.setIsActive(0);
+        return toResponse(userRepository.save(user));
+    }
+
     // =========================================
     // 4. GET USER BY ID
     // =========================================
@@ -210,6 +243,26 @@ public class UserService {
 
         return userRepository.existsByEmail(
                 email.trim().toLowerCase(Locale.ROOT)
+        );
+    }
+
+    private User findUserByEmail(String email) {
+        return userRepository.findByEmail(
+                email.trim().toLowerCase(Locale.ROOT)
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "User not found"
+        ));
+    }
+
+    private UserResponse toResponse(User user) {
+        return new UserResponse(
+                user.getUserId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getRole(),
+                user.getIsActive(),
+                user.getCreatedAt()
         );
     }
 }

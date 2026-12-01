@@ -10,8 +10,10 @@ import com.apiwatch.dto.ApiResponseTimeStatistics;
 import com.apiwatch.dto.ApiResponseTimeTrendResponse;
 import com.apiwatch.dto.MonitoringAnalyticsResponse;
 import com.apiwatch.dto.DailyMonitoringAnalyticsResponse;
+import com.apiwatch.dto.SlaReportResponse;
 import com.apiwatch.service.ApiMonitoringService;
 import com.apiwatch.service.MonitoringRateLimitService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
@@ -27,6 +29,7 @@ import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/monitoring")
+@SecurityRequirement(name = "Bearer Authentication")
 public class ApiMonitoringController {
 
     private final ApiMonitoringService monitoringService;
@@ -144,6 +147,27 @@ public class ApiMonitoringController {
         );
 
         return ResponseEntity.ok(statistics);
+    }
+
+    @GetMapping("/{apiId}/sla-report")
+    public ResponseEntity<SlaReportResponse> getSlaReport(
+            @PathVariable Long apiId,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate,
+            @RequestParam(defaultValue = "99.9") double targetSla,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        return ResponseEntity.ok(monitoringService.getSlaReport(
+                apiId,
+                userDetails.getUsername(),
+                startDate,
+                endDate,
+                targetSla
+        ));
     }
 
     @GetMapping("/{apiId}/response-time")

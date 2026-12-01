@@ -3,12 +3,17 @@ package com.apiwatch.controller;
 
 import com.apiwatch.dto.RegisterRequest;
 import com.apiwatch.dto.UserResponse;
+import com.apiwatch.dto.UpdateProfileRequest;
+import com.apiwatch.dto.ChangePasswordRequest;
 import com.apiwatch.service.UserService;
 
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -44,6 +49,7 @@ public class UserController {
     // 2. GET ALL USERS
     // =========================================
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping({"/all", "/allpages"})
     public ResponseEntity<List<UserResponse>> getAllUsers() {
 
@@ -57,6 +63,7 @@ public class UserController {
     // 3. GET USER BY ID
     // =========================================
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/{id}")
     public ResponseEntity<UserResponse> getUserById(
             @PathVariable Long id) {
@@ -77,5 +84,31 @@ public class UserController {
         boolean exists = userService.emailExists(email);
 
         return ResponseEntity.ok(exists);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getMyProfile(
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        return ResponseEntity.ok(userService.getMyProfile(userDetails.getUsername()));
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<UserResponse> updateMyProfile(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody UpdateProfileRequest request
+    ) {
+        return ResponseEntity.ok(userService.updateMyProfile(
+                userDetails.getUsername(), request
+        ));
+    }
+
+    @PutMapping("/me/password")
+    public ResponseEntity<String> changePassword(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody ChangePasswordRequest request
+    ) {
+        userService.changePassword(userDetails.getUsername(), request);
+        return ResponseEntity.ok("Password changed successfully");
     }
 }
